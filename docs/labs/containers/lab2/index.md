@@ -13,7 +13,15 @@ tags:
 
 In the [Containers Lab](../lab1/index.md) you pushed the `greeting` image to Quay.io. In this lab you'll run that image on OpenShift, pull it from a **private** repository with a pull secret, and then build the image **inside the cluster** and store it in OpenShift's internal registry.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Container Tool Tutorials](../../../containers/container-tool-tutorials.md), [Registry Tutorials](../../../containers/registry-tutorials.md) or [Image Registries](../../../containers/imageregistry.md) page that covers the idea. **You build the command yourself** when a tutorial shows it. The tutorials teach Podman and Docker, not the OpenShift `oc` CLI, so most steps give you the `oc` command and explain what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the command yourself** when a tutorial below shows it. The tutorials teach Podman and Docker, not the OpenShift `oc` CLI, so most steps give you the `oc` command and explain what it does.
+
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Container Tool Tutorials](../../../containers/container-tool-tutorials.md) | Running images, publishing ports, inspecting and debugging containers, removing them, and building images |
+| [Registry Tutorials](../../../containers/registry-tutorials.md) (Red Hat Quay tab) | Logging in to Quay and setting repository visibility |
+| [Image Registries](../../../containers/imageregistry.md) | Image naming, tags vs digests, and access control with robot accounts |
 
 !!! tip "Keep the tutorials open"
     Open the [Registry Tutorials](../../../containers/registry-tutorials.md) in a second tab before you start. It uses `my-web-app` where this lab uses `greeting`, and it runs images with Podman or Docker where this lab runs them on OpenShift with `oc`.
@@ -39,7 +47,7 @@ oc new-project registry-lab
 ## Part 1: Deploy an image from a public registry
 
 1. Create a Deployment named `greeting` from your Quay image, with container port `8080`, and wait for the rollout to finish.
-    - **Reference:** [Image Registries, image naming](../../../containers/imageregistry.md#image-naming-convention) explains the parts of `quay.io/<your-username>/greeting:v1.0.0`. [Container Tool Tutorials, step 3](../../../containers/container-tool-tutorials.md#3-run-a-container) runs an image on your machine. It doesn't cover running one on OpenShift, so use these commands:
+    - **Hint:** the tutorials run an image on your machine. They don't cover running one on OpenShift, so use these commands:
 
     ```bash
     oc create deployment greeting --image=quay.io/${QUAY_USER}/greeting:v1.0.0 --port=8080
@@ -62,7 +70,7 @@ oc new-project registry-lab
     - **Check:** the last line says `successfully rolled out`.
 
 2. Expose the Deployment as a Service, then expose the Service as a Route.
-    - **Reference:** [Container Tool Tutorials, step 3](../../../containers/container-tool-tutorials.md#3-run-a-container) publishes a port with `-p`. On OpenShift, a **Service** gives the pods a stable internal address and a **Route** publishes the Service outside the cluster. The tutorials don't cover either, so use these commands:
+    - **Hint:** on OpenShift, a **Service** gives the pods a stable internal address and a **Route** publishes the Service outside the cluster. The tutorials don't cover either, so use these commands:
 
     ```bash
     oc expose deployment greeting --port=8080
@@ -82,7 +90,7 @@ oc new-project registry-lab
     - **Check:** `oc get route greeting` lists a hostname.
 
 3. Call the `/greeting` endpoint through the Route with the name `OpenShift` using `curl`.
-    - **Reference:** [Container Tool Tutorials, step 3](../../../containers/container-tool-tutorials.md#3-run-a-container) shows `curl`. Use the Route's hostname instead of `localhost:8080`. The tutorials don't cover reading it, so use this command:
+    - **Hint:** use the Route's hostname instead of `localhost:8080`. The tutorials don't cover reading it, so use this command:
 
     ```bash
     oc get route greeting -o jsonpath='{.spec.host}'
@@ -97,11 +105,10 @@ oc new-project registry-lab
 Most company images live in private repositories. The cluster needs credentials, a **pull secret**, to download them.
 
 4. On [quay.io](https://quay.io/), open the `greeting` repository, go to **Settings**, and make it **private**.
-    - **Reference:** [Registry Tutorials](../../../containers/registry-tutorials.md), Red Hat Quay tab, step 4 describes repository visibility.
     - **Check:** the repository shows a **Private** badge.
 
 5. Force a new pull by restarting the Deployment. The new pod fails to start. Find out why.
-    - **Reference:** [Container Tool Tutorials, step 4](../../../containers/container-tool-tutorials.md#4-inspect-and-debug-a-running-container) shows how to list, inspect and read the logs of a container. The `oc` equivalents are:
+    - **Hint:** the tutorials show how to list, inspect and read the logs of a container. The `oc` equivalents are:
 
     ```bash
     oc rollout restart deployment/greeting
@@ -137,12 +144,12 @@ Most company images live in private repositories. The cluster needs credentials,
     2. Give it **Read** permission on the `greeting` repository.
     3. Open the robot account and copy its username (`<your-username>+openshift_puller`) and token.
 
-    Robot accounts are better than your personal password: each one is scoped to specific repositories and can be revoked on its own. [Image Registries, access control](../../../containers/imageregistry.md#access-control) describes them.
+    Robot accounts are better than your personal password: each one is scoped to specific repositories and can be revoked on its own.
 
     - **Check:** you have a username ending in `+openshift_puller` and a token.
 
 7. Create a pull secret named `quay-pull` from the robot credentials, and link it to the `default` ServiceAccount for pulling images.
-    - **Reference:** [Registry Tutorials](../../../containers/registry-tutorials.md), Red Hat Quay tab, step 1 logs in to Quay from your machine. The cluster needs the same credentials stored as a Secret, which the tutorials don't cover, so use these commands:
+    - **Hint:** the tutorials log in to Quay from your machine. The cluster needs the same credentials stored as a Secret, which the tutorials don't cover, so use these commands:
 
     ```bash
     oc create secret docker-registry quay-pull \
@@ -167,7 +174,7 @@ Most company images live in private repositories. The cluster needs credentials,
     - **Check:** `oc get secret quay-pull` lists the Secret with type `kubernetes.io/dockerconfigjson`.
 
 8. Delete the failing pod so it's recreated with the pull secret, and check that the rollout completes.
-    - **Reference:** [Container Tool Tutorials, step 5](../../../containers/container-tool-tutorials.md#5-stop-and-remove-the-container) removes a container. The Deployment creates a replacement pod when you delete one. The tutorials don't cover selecting pods by status, so use these commands:
+    - **Hint:** the Deployment creates a replacement pod when you delete one. The tutorials don't cover selecting pods by status, so use these commands:
 
     ```bash
     oc delete pod -l app=greeting --field-selector=status.phase=Pending
@@ -183,7 +190,7 @@ Most company images live in private repositories. The cluster needs credentials,
 OpenShift can build images itself, without Podman on your laptop and without an external registry. A **BuildConfig** describes the build. The result goes into the cluster's **internal registry**, where an **ImageStream** tracks it.
 
 9. From inside your `greeting` directory, create a binary build named `greeting-internal` that uses your Containerfile.
-    - **Reference:** [Container Tool Tutorials, step 7](../../../containers/container-tool-tutorials.md#7-build-the-image) shows how to build an image on your machine. The tutorials don't cover building on OpenShift, so use this command:
+    - **Hint:** the tutorials show how to build an image on your machine. They don't cover building on OpenShift, so use this command:
 
     ```bash
     cd greeting
@@ -206,7 +213,7 @@ OpenShift can build images itself, without Podman on your laptop and without an 
     - **Check:** the output reports a created `buildconfig` and `imagestream`.
 
 10. Start the build, upload the current directory, and follow the build log.
-    - **Reference:** [Container Tool Tutorials, step 7](../../../containers/container-tool-tutorials.md#7-build-the-image) explains the build context, the files sent to the build. The tutorials don't cover starting an OpenShift build, so use this command:
+    - **Hint:** the build context is the set of files sent to the build. The tutorials don't cover starting an OpenShift build, so use this command:
 
     ```bash
     oc start-build greeting-internal --from-dir=. --follow
@@ -221,14 +228,14 @@ OpenShift can build images itself, without Podman on your laptop and without an 
     - **Check:** the log ends with `Push successful`. The image was pushed to `image-registry.openshift-image-registry.svc:5000/registry-lab/greeting-internal`.
 
 11. Look at the ImageStream that tracks the image.
-    - **Reference:** [Container Tool Tutorials, step 2](../../../containers/container-tool-tutorials.md#2-pull-an-image) lists images on your machine. An **ImageStream** is the cluster's equivalent, which the tutorials don't cover, so use these commands:
+    - **Hint:** the tutorials list images on your machine. An **ImageStream** is the cluster's equivalent, which the tutorials don't cover, so use these commands:
 
     ```bash
     oc get imagestream greeting-internal
     oc describe imagestream greeting-internal
     ```
 
-    `oc get` lists the ImageStream and its tags. `oc describe` also shows the image digest behind each tag. [Image Registries, tags vs digests](../../../containers/imageregistry.md#tags-vs-digests) explains the difference.
+    `oc get` lists the ImageStream and its tags. `oc describe` also shows the image digest behind each tag.
 
     ```text title="Expected output"
     NAME                IMAGE REPOSITORY                                                                         TAGS     UPDATED
@@ -238,7 +245,7 @@ OpenShift can build images itself, without Podman on your laptop and without an 
     - **Check:** the ImageStream has a `latest` tag.
 
 12. Deploy the image from the ImageStream with a custom greeting, expose it, and call its `/greeting` endpoint through the Route.
-    - **Reference:** [Container Tool Tutorials, step 3](../../../containers/container-tool-tutorials.md#3-run-a-container) runs an image and shows `curl`. The [Containers Lab](../lab1/index.md) set `GREETING` with `-e`. The tutorials don't cover deploying from an ImageStream, so use these commands:
+    - **Hint:** the [Containers Lab](../lab1/index.md) set `GREETING` with `-e`. The tutorials don't cover deploying from an ImageStream, so use these commands:
 
     ```bash
     oc new-app greeting-internal --name=greeting-internal -e GREETING="Built on OpenShift"

@@ -13,9 +13,18 @@ tags:
 
 In this lab you'll implement the **ambassador pattern** using a multi-container Pod in OpenShift. An ambassador container running NGINX proxies incoming traffic on standard port `8080` to a legacy application listening on port `8989` over `127.0.0.1`.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Multi-Containers Pod](../../../openshift/pods/multi-container/index.md), [Config Maps](../../../openshift/configuration/config-map/index.md), [Pod Basics](../../../openshift/pods/index.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or syntax you need. **You build the manifest and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifest and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Multi-Containers Pod](../../../openshift/pods/multi-container/index.md) | Declaring multiple containers in `spec.containers`, and running commands inside Pods |
+| [Config Maps](../../../openshift/configuration/config-map/index.md) | Defining a ConfigMap, and mounting its keys as files in a volume |
+| [Pod Basics](../../../openshift/pods/index.md) | Applying manifests with `oc apply -f` |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating and switching projects, and deleting a project |
+
+!!! tip "Keep the tutorials open"
     Open [Multi-Containers Pod](../../../openshift/pods/multi-container/index.md) and [Config Maps](../../../openshift/configuration/config-map/index.md) in a second tab before you start. Because containers in the same Pod share the network namespace, the ambassador container can reach the legacy container on `127.0.0.1:8989`.
 
 ## Prerequisites
@@ -26,13 +35,13 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: Create a project
 
 1. Create a new project named `lab4` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `lab4` instead of `dev`.
+    - **Hint:** create `lab4` instead of `dev`.
     - **Check:** `oc project` shows `Using project "lab4"`.
 
 ## Part 2: Create the Ambassador ConfigMap
 
 2. Create a ConfigMap named `vader-service-ambassador-config` containing NGINX reverse-proxy configuration under the key `default.conf`.
-    - **Reference:** [Config Maps, References](../../../openshift/configuration/config-map/index.md#references) shows how to define ConfigMaps. Under `data.default.conf`, configure NGINX to listen on port `8080` and proxy requests to `http://127.0.0.1:8989`:
+    - **Hint:** under `data.default.conf`, configure NGINX to listen on port `8080` and proxy requests to `http://127.0.0.1:8989`:
 
     ```nginx
     server {
@@ -50,7 +59,6 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 Create a manifest file named `vader-service.yaml` containing the ConfigMap and the Pod.
 
 3. Define the multi-container Pod named `vader-service` with both the legacy container and the ambassador container.
-    - **Reference:** [Multi-Containers Pod, Sharing files through a volume](../../../openshift/pods/multi-container/index.md#sharing-files-through-a-volume) shows how multiple containers are declared in `spec.containers`. [Config Maps, All keys as files in a volume](../../../openshift/configuration/config-map/index.md#references) shows mounting a ConfigMap as a volume.
     - Your Pod definition must include:
         - A container named `millennium-falcon` running `registry.k8s.io/e2e-test-images/agnhost:2.56` with `args: ["netexec", "--http-port=8989"]`.
         - A container named `nginx-ambassador` running `quay.io/nginx/nginx-unprivileged:1.29` with `containerPort: 8080`.
@@ -58,13 +66,12 @@ Create a manifest file named `vader-service.yaml` containing the ConfigMap and t
     - **Check:** your manifest specifies two containers in `spec.containers`, mounts the ConfigMap at `/etc/nginx/conf.d`, and exposes port `8080`.
 
 4. Apply `vader-service.yaml` and verify that both containers in the Pod start successfully (`2/2` Ready).
-    - **Reference:** [Pod Basics, References](../../../openshift/pods/index.md#references) shows applying manifests with `oc apply -f`.
     - **Check:** `oc get pod vader-service` shows `READY 2/2` and `STATUS Running`.
 
 ## Part 4: Test the Ambassador proxy
 
 5. Deploy a client Pod and send an HTTP request to `vader-service` on port `8080`.
-    - **Reference:** [Multi-Containers Pod, Sharing files through a volume](../../../openshift/pods/multi-container/index.md#sharing-files-through-a-volume) shows executing commands inside pods. The documentation doesn't cover launching a test client pod, so run these commands:
+    - **Hint:** the tutorials don't cover launching a test client pod, so run these commands:
 
     ```bash
     oc apply -f - <<'EOF'
@@ -96,9 +103,7 @@ Create a manifest file named `vader-service.yaml` containing the ConfigMap and t
 
 ## Cleanup
 
-Delete the `lab4` project and all resources created in this lab.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. To delete the project:
+Delete the `lab4` project and all resources created in this lab. To delete the project:
 
 ```bash
 oc delete project lab4

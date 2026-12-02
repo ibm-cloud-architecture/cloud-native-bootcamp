@@ -14,9 +14,17 @@ tags:
 
 In this lab you'll create Kubernetes Services to expose Deployments: an internal `ClusterIP` Service for pod-to-pod communication via DNS and a `NodePort` Service for external node access.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Services](../../../openshift/services-networking/services.md), [Networking Overview](../../../openshift/services-networking/index.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or syntax you need. **You build the manifests and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifests and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Services](../../../openshift/services-networking/services.md) | Service syntax, selecting pods with `selector.app`, `ClusterIP` and `NodePort` Services, listing Services and inspecting endpoints |
+| [Networking Overview](../../../openshift/services-networking/index.md) | Service discovery with cluster-internal DNS names, and how NodePort exposes an application |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating, switching to, and deleting a project |
+
+!!! tip "Keep the tutorials open"
     Open [Services](../../../openshift/services-networking/services.md) and [Networking Overview](../../../openshift/services-networking/index.md) in a second tab before you start.
 
 ## Prerequisites
@@ -27,7 +35,7 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: Deploy sample workloads
 
 1. Create a project named `lab9` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `lab9` instead of `dev`.
+    - **Hint:** the tutorial's example creates a project named `dev`. Create `lab9` instead.
     - **Check:** `oc project` shows `Using project "lab9"`.
 
 2. Deploy the `jedi-deployment` and `yoda-deployment` applications:
@@ -83,21 +91,19 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 Create a manifest file named `services.yaml` with the two Services described below.
 
 3. Create a `NodePort` Service named `jedi-svc` that exposes `jedi-deployment` on port `80`, routing to `targetPort: 8080`.
-    - **Reference:** [Services, References](../../../openshift/services-networking/services.md#references) shows Service syntax and selecting pods with `selector.app`. Set `type: NodePort`, `port: 80`, and `targetPort: 8080`.
+    - **Hint:** select the pods with `selector.app`, and set `type: NodePort`, `port: 80`, and `targetPort: 8080`.
     - **Check:** your manifest defines `kind: Service`, `name: jedi-svc`, `type: NodePort`, and `selector.app: jedi`.
 
 4. Create a `ClusterIP` Service named `yoda-svc` that exposes `yoda-deployment` on port `80`, routing to `targetPort: 8080`.
-    - **Reference:** [Services, References](../../../openshift/services-networking/services.md#references) shows `ClusterIP` Service configuration.
     - **Check:** your manifest defines `kind: Service`, `name: yoda-svc`, `type: ClusterIP`, and `selector.app: yoda`.
 
 5. Apply `services.yaml` and verify that both Services receive endpoints.
-    - **Reference:** [Services, References](../../../openshift/services-networking/services.md#references) shows `oc get svc` and endpoint inspection.
     - **Check:** `oc get svc` lists `jedi-svc` (type NodePort) and `yoda-svc` (type ClusterIP), and `oc get endpointslices` lists 2 endpoints for each.
 
 ## Part 3: Test internal and external service routing
 
 6. Test pod-to-service DNS resolution inside the cluster by querying `yoda-svc` from a `jedi-deployment` pod.
-    - **Reference:** [Networking Overview, Service discovery with DNS](../../../openshift/services-networking/index.md#service-discovery-with-dns) explains cluster-internal DNS names. Execute `curl` from `deploy/jedi-deployment`:
+    - **Hint:** execute `curl` from `deploy/jedi-deployment`:
 
     ```bash
     oc exec deploy/jedi-deployment -- curl -s -o /dev/null -w '%{http_code}\n' http://yoda-svc
@@ -106,7 +112,7 @@ Create a manifest file named `services.yaml` with the two Services described bel
     - **Check:** the command returns HTTP status `200`.
 
 7. Test NodePort connectivity on the cluster node's IP and allocated NodePort.
-    - **Reference:** [Networking Overview, Ways to expose an application](../../../openshift/services-networking/index.md#ways-to-expose-an-application) explains NodePort routing. Run this test:
+    - **Hint:** run this test:
 
     ```bash
     NODE_PORT=$(oc get service jedi-svc -o jsonpath='{.spec.ports[0].nodePort}')
@@ -118,9 +124,7 @@ Create a manifest file named `services.yaml` with the two Services described bel
 
 ## Cleanup
 
-Delete the `lab9` project and all resources created in this lab.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. To delete the project:
+Delete the `lab9` project and all resources created in this lab. To delete the project:
 
 ```bash
 oc delete project lab9

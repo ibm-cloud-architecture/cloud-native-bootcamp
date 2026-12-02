@@ -13,10 +13,24 @@ tags:
 
 In this lab you'll practice **GitOps** with **Red Hat OpenShift GitOps**, Red Hat's supported distribution of [Argo CD](https://argo-cd.readthedocs.io/). You'll deploy the bootcamp's `greeting` app from manifests in Git, watch Argo CD correct drift in the cluster, and roll out changes by committing to Git instead of running `oc`.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Argo CD Overview](../../../devops/argocd/index.md) or the OpenShift pages ([Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md), [Deployments](../../../openshift/deployments/index.md), [Pods](../../../openshift/pods/index.md), [Routes](../../../openshift/services-networking/routes.md)) that show the command you need. **You build the command yourself** by adapting the example to this lab. When those pages don't cover something, such as the `argocd` CLI, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the command yourself** by adapting the examples in the tutorials below to this lab. When those pages don't cover something, such as the `argocd` CLI, the step gives you the command and explains what it does.
 
-!!! tip "Keep the references open"
-    Open [What is GitOps?](../../../devops/gitops.md) and the [Deployments](../../../openshift/deployments/index.md) page in other tabs before you start. The Deployments page uses `my-deployment` where this lab uses `greeting`.
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Argo CD Overview](../../../devops/argocd/index.md) | How Argo CD works, syncing, health status, and automated deployment |
+| [What is GitOps?](../../../devops/gitops.md) | GitOps principles, repository structure, and rolling back changes |
+| [How to use Operators](../../../openshift/operators/operatorUsage.md) | Installing operators from the web console and CLI |
+| [Projects and Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating projects |
+| [Deployments](../../../openshift/deployments/index.md) | Applying manifests, listing deployments, and scaling |
+| [Pods](../../../openshift/pods/index.md) | Listing pods and filtering by label |
+| [Services](../../../openshift/services-networking/services.md) | Listing services |
+| [Routes](../../../openshift/services-networking/routes.md) | Getting route hostnames |
+| [Container Configuration](../../../openshift/configuration/index.md) | Setting environment variables |
+
+!!! tip "Keep the tutorials open"
+    Open the [What is GitOps?](../../../devops/gitops.md) and [Deployments](../../../openshift/deployments/index.md) tutorials in other tabs before you start. The Deployments page uses `my-deployment` where this lab uses `greeting`.
 
 ## Prerequisites
 
@@ -29,14 +43,12 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 
 Skip this section if OpenShift GitOps is already installed. Check with `oc get argocd -n openshift-gitops`.
 
-Install the **Red Hat OpenShift GitOps** operator from the web console or with a `Subscription`.
+Install the **Red Hat OpenShift GitOps** operator from the web console or with a `Subscription`. Search for **Red Hat OpenShift GitOps** in the console. For the CLI, set the Subscription's `name` to `openshift-gitops-operator`, `channel` to `latest`, `source` to `redhat-operators` and `sourceNamespace` to `openshift-marketplace`.
 
-- **Reference:** [How to use Operators, Installing via the Web Console](../../../openshift/operators/operatorUsage.md#installing-via-the-web-console) and [Installing via the CLI](../../../openshift/operators/operatorUsage.md#installing-via-the-cli). Search for **Red Hat OpenShift GitOps** in the console. For the CLI, set the Subscription's `name` to `openshift-gitops-operator`, `channel` to `latest`, `source` to `redhat-operators` and `sourceNamespace` to `openshift-marketplace`.
 - **Check:** the operator status shows **Succeeded**.
 
-The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` namespace. Look at its pods and at the Route to its UI.
+The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` namespace. Look at its pods and at the Route to its UI. Add `-n openshift-gitops` to both, and get the Route `openshift-gitops-server`.
 
-- **Reference:** [Pods, References](../../../openshift/pods/index.md#references) shows `oc get pods`. [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows `oc get route`. Add `-n openshift-gitops` to both, and get the Route `openshift-gitops-server`.
 - **Check:** the pods are `Running`, and the Route has a host name.
 
 !!! tip "Using plain Kubernetes?"
@@ -45,7 +57,7 @@ The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` n
 ## Setup
 
 1. Fork the bootcamp repository to your GitHub account, then clone your fork and look at the `sample-app/gitops` directory.
-    - **Reference:** [What is GitOps?, Getting Started with GitOps](../../../devops/gitops.md#getting-started-with-gitops) explains why Git must hold the manifests. [Fork the bootcamp repository](https://github.com/ibm-cloud-architecture/cloud-native-bootcamp/fork) on GitHub. Git isn't covered in the tutorials, so use these commands to clone it:
+    - **Hint:** [Fork the bootcamp repository](https://github.com/ibm-cloud-architecture/cloud-native-bootcamp/fork) on GitHub. Git isn't covered in the tutorials, so use these commands to clone it:
 
     ```bash
     export GITHUB_USER=<your-github-username>
@@ -67,7 +79,7 @@ The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` n
     - **Check:** you see the three files. They're the **desired state** of the app: a Deployment of the `greeting` image, a Service, and a TLS Route.
 
 2. Create a project named `gitops-lab`. Then label its namespace with `argocd.argoproj.io/managed-by=openshift-gitops`.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows `oc new-project`. Create `gitops-lab` instead of `dev`. It doesn't cover labelling a namespace, so use this command:
+    - **Hint:** create `gitops-lab` instead of `dev`. The tutorials don't cover labelling a namespace, so use this command:
 
     ```bash
     oc label namespace gitops-lab argocd.argoproj.io/managed-by=openshift-gitops
@@ -85,7 +97,7 @@ The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` n
 
     === "Web console"
 
-        Open the Argo CD URL and choose **Log in via OpenShift**. Get the URL from the Route `openshift-gitops-server` with [Routes, Commands](../../../openshift/services-networking/routes.md#commands). You can also use the application launcher (the grid icon) in the OpenShift console and select **Cluster Argo CD**.
+        Open the Argo CD URL and choose **Log in via OpenShift**. Get the URL from the Route `openshift-gitops-server`. You can also use the application launcher (the grid icon) in the OpenShift console and select **Cluster Argo CD**.
 
     === "CLI"
 
@@ -107,7 +119,7 @@ The operator creates a ready-to-use Argo CD instance in the `openshift-gitops` n
 
 ## Part 1: Create an Application
 
-An Argo CD **Application** links a path in a Git repository to a namespace in a cluster. Read [How Argo CD Works](../../../devops/argocd/index.md#how-argo-cd-works) first.
+An Argo CD **Application** links a path in a Git repository to a namespace in a cluster.
 
 ### Create greeting-app.yaml
 
@@ -137,7 +149,7 @@ spec:
 - There's no `syncPolicy`, so Argo CD only reports differences and you sync by hand.
 
 4. Put your GitHub username in `greeting-app.yaml` and create the Application.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc apply -f`. It doesn't cover editing a file in place, so use this command to set your username:
+    - **Hint:** the tutorials don't cover editing a file in place, so use this command to set your username:
 
     ```bash
     sed -i.bak "s/GITHUB_USER/${GITHUB_USER}/" greeting-app.yaml
@@ -151,7 +163,7 @@ spec:
     - **Check:** `grep repoURL greeting-app.yaml` shows your username, and `oc get application greeting -n openshift-gitops` lists the Application.
 
 5. Check the Application's status in the UI or with the CLI.
-    - **Reference:** [How Argo CD Works](../../../devops/argocd/index.md#how-argo-cd-works), steps 3 and 4, explains the comparison between Git and the cluster. It doesn't cover the CLI, so use this command:
+    - **Hint:** the tutorials don't cover the CLI, so use this command:
 
     ```bash
     argocd app get openshift-gitops/greeting
@@ -162,7 +174,7 @@ spec:
     - **Check:** `Sync Status` is `OutOfSync` and `Health Status` is `Missing`. Argo CD compared Git with the cluster and found that none of the resources exist yet. With no sync policy, it only reports the difference.
 
 6. **Sync** the Application to make the cluster match Git, and wait until it is healthy.
-    - **Reference:** [How Argo CD Works](../../../devops/argocd/index.md#how-argo-cd-works), step 4, describes syncing. It doesn't cover the CLI, so use these commands, or click **Sync > Synchronize** in the UI:
+    - **Hint:** the tutorials don't cover the CLI, so use these commands, or click **Sync > Synchronize** in the UI:
 
     ```bash
     argocd app sync openshift-gitops/greeting
@@ -177,13 +189,13 @@ spec:
     - **Check:** the sync ends with `Sync Status: Synced` and `Health Status: Healthy`.
 
 7. List the Deployment, Service and Route in `gitops-lab`, then call the app with the name `GitOps`.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc get`. [Services, References](../../../openshift/services-networking/services.md#references) shows `oc get svc`. [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows how to get a Route's URL. Select the project with `-n gitops-lab`. The Route uses TLS, so call it over `https` with `curl -sk`.
+    - **Hint:** select the project with `-n gitops-lab`. The Route uses TLS, so call it over `https` with `curl -sk`.
     - **Check:** the response is `{"message":"Deployed by Argo CD","name":"GitOps"}`.
 
 ## Part 2: Automated sync and self-healing
 
 8. Turn on automated sync with **prune** (delete resources that were removed from Git) and **self-heal** (undo manual changes in the cluster).
-    - **Reference:** [Key Features](../../../devops/argocd/index.md#key-features) describes automated deployment. It doesn't cover sync policies, so use this command:
+    - **Hint:** the tutorials don't cover sync policies, so use this command:
 
     ```bash
     argocd app set openshift-gitops/greeting --sync-policy automated --auto-prune --self-heal
@@ -208,7 +220,7 @@ spec:
     - **Check:** `argocd app get openshift-gitops/greeting` shows `Sync Policy: Automated (Prune)`.
 
 9. Simulate someone "fixing" production by hand: scale the `greeting` Deployment to 3 replicas, then watch it.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc scale` and `oc get deployment`. Add `-n gitops-lab`, and add `-w` to watch.
+    - **Hint:** add `-n gitops-lab`, and add `-w` to watch.
     - **Check:** within a few seconds, Argo CD notices that the cluster has **drifted** from Git and scales the Deployment back to 1 replica. Press ++ctrl+c++ to stop watching.
 
 ## Part 3: Change the app through Git
@@ -216,11 +228,10 @@ spec:
 In GitOps, Git is the only way to change what runs.
 
 10. In your clone, edit `sample-app/gitops/deployment.yaml`. Set `replicas: 2` and change the `GREETING` value to a message of your own.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows the `replicas` field of a Deployment. [Container Configuration, Environment Variable](../../../openshift/configuration/index.md#environment-variable) explains `env`.
     - **Check:** `git diff` shows your two changes.
 
 11. Commit and push the change.
-    - **Reference:** [What is GitOps?, How GitOps Works](../../../devops/gitops.md#how-gitops-works) describes changing the system through Git. Git isn't covered in the tutorials, so use these commands:
+    - **Hint:** Git isn't covered in the tutorials, so use these commands:
 
     ```bash
     git add sample-app/gitops/deployment.yaml
@@ -237,7 +248,7 @@ In GitOps, Git is the only way to change what runs.
     - **Check:** the commit appears on your fork on GitHub.
 
 12. Wait for Argo CD to pick up the commit, then check the pods and call the app. Argo CD polls Git every 3 minutes. Click **Refresh** in the UI to check right away.
-    - **Reference:** [Pods, References](../../../openshift/pods/index.md#references) shows `oc get pods`. Add `-n gitops-lab -l app=greeting` to select the app's pods. [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows how to get a Route's URL. It doesn't cover refreshing from the CLI, so use this command instead of the UI button:
+    - **Hint:** add `-n gitops-lab -l app=greeting` to select the app's pods. The tutorials don't cover refreshing from the CLI, so use this command instead of the UI button:
 
     ```bash
     argocd app get openshift-gitops/greeting --refresh
@@ -248,7 +259,7 @@ In GitOps, Git is the only way to change what runs.
     - **Check:** there are 2 `greeting` pods, and the response contains your new message.
 
 13. See the deployment history.
-    - **Reference:** [Key Features](../../../devops/argocd/index.md#key-features) mentions rollbacks to any state committed in Git. It doesn't cover the history command, so use this command:
+    - **Hint:** the tutorials don't cover the history command, so use this command:
 
     ```bash
     argocd app history openshift-gitops/greeting
@@ -259,7 +270,7 @@ In GitOps, Git is the only way to change what runs.
     - **Check:** the list shows at least two syncs, each with a different commit.
 
 14. **Roll back the GitOps way**: revert the commit and push. Argo CD brings the cluster back in line with Git.
-    - **Reference:** [What is GitOps? vs Traditional CI/CD](../../../devops/gitops.md#gitops-vs-traditional-cicd) says that a rollback in GitOps is a Git revert. Git isn't covered in the tutorials, so use these commands:
+    - **Hint:** Git isn't covered in the tutorials, so use these commands:
 
     ```bash
     git revert --no-edit HEAD
@@ -279,22 +290,20 @@ In GitOps, Git is the only way to change what runs.
 ## Part 4: Prune
 
 15. Delete `sample-app/gitops/route.yaml` from your fork, then commit and push.
-    - **Reference:** use the `git add`, `git commit` and `git push` commands from step 11. Use `git rm sample-app/gitops/route.yaml` in place of `git add`.
+    - **Hint:** use the `git add`, `git commit` and `git push` commands from step 11. Use `git rm sample-app/gitops/route.yaml` in place of `git add`.
     - **Check:** the commit appears on GitHub without the file.
 
 16. After the next sync, check that the Route is gone from the cluster.
-    - **Reference:** [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows `oc get route`. Add `-n gitops-lab`.
+    - **Hint:** add `-n gitops-lab`.
     - **Check:** `oc get route -n gitops-lab` lists no `greeting` Route, because `prune` is on.
 
 17. Restore the Route by reverting the commit.
-    - **Reference:** use the `git revert` and `git push` commands from step 14.
+    - **Hint:** use the `git revert` and `git push` commands from step 14.
     - **Check:** after the next sync, the `greeting` Route is back.
 
 ## Cleanup
 
-Delete the Application, then the `gitops-lab` project.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. It doesn't cover deleting a project or an Application, so use these commands:
+Delete the Application, then the `gitops-lab` project. The tutorials don't cover deleting a project or an Application, so use these commands:
 
 ```bash
 oc delete -f greeting-app.yaml       # deletes the Application only

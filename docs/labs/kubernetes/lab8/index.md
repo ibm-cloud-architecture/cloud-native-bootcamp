@@ -13,9 +13,16 @@ tags:
 
 In this lab you'll automate recurring scheduled tasks in OpenShift by creating a CronJob, triggering manual executions from the CronJob template, and viewing historical run logs.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Jobs and CronJobs](../../../openshift/pods/jobs/index.md) or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or syntax you need. **You build the manifest and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifest and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating and switching projects, deleting a project |
+| [Jobs and CronJobs](../../../openshift/pods/jobs/index.md) | CronJob `batch/v1` schema, triggering a manual job execution, reading job logs, listing CronJobs and Jobs |
+
+!!! tip "Keep the tutorials open"
     Open [Jobs and CronJobs](../../../openshift/pods/jobs/index.md) in a second tab before you start. This lab runs every 2 minutes (`*/2 * * * *`) and retains 3 successful job histories (`successfulJobsHistoryLimit: 3`), where the documentation example runs every minute.
 
 ## Prerequisites
@@ -26,7 +33,7 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: Create a project
 
 1. Create a new project named `lab8` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `lab8` instead of `dev`.
+    - **Hint:** create `lab8` instead of `dev`.
     - **Check:** `oc project` shows `Using project "lab8"`.
 
 ## Part 2: Write the CronJob manifest
@@ -41,29 +48,23 @@ Create a manifest file named `xwing-cronjob.yaml` with the following requirement
 - Restart policy: `OnFailure`
 
 2. Write and apply `xwing-cronjob.yaml`.
-    - **Reference:** [Jobs and CronJobs, References](../../../openshift/pods/jobs/index.md#references) shows the `batch/v1` `CronJob` schema.
     - **Check:** `oc apply -f xwing-cronjob.yaml` outputs `cronjob.batch/xwing-cronjob created`.
 
 ## Part 3: Trigger and inspect CronJob executions
 
 3. Trigger an immediate execution of the CronJob without waiting for the scheduled interval.
-    - **Reference:** [Jobs and CronJobs, References](../../../openshift/pods/jobs/index.md#references) shows running a CronJob immediately using `oc create job <job-name> --from=cronjob/<cronjob-name>`.
     - Create a job named `xwing-manual` from `xwing-cronjob`.
     - **Check:** `oc create job xwing-manual --from=cronjob/xwing-cronjob` creates the manual Job.
 
 4. Inspect the output logs of the manual Job execution.
-    - **Reference:** [Jobs and CronJobs, References](../../../openshift/pods/jobs/index.md#references) shows reading Job logs with `oc logs job/<job-name>`.
     - **Check:** `oc logs job/xwing-manual` outputs a timestamp and `X-Wing fleet status: all systems go`.
 
 5. Verify scheduled Job executions and status history.
-    - **Reference:** [Jobs and CronJobs, References](../../../openshift/pods/jobs/index.md#references) shows `oc get cronjobs` and `oc get jobs`.
     - **Check:** `oc get cronjob xwing-cronjob` displays a valid timestamp under `LAST SCHEDULE`, and `oc get jobs` lists up to 3 completed job runs.
 
 ## Cleanup
 
-Delete the `lab8` project and all resources created in this lab.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. To delete the project:
+Delete the `lab8` project and all resources created in this lab:
 
 ```bash
 oc delete project lab8

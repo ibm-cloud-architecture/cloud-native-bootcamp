@@ -13,10 +13,23 @@ tags:
 
 In this lab you'll use **Red Hat OpenShift Pipelines**, Red Hat's supported distribution of [Tekton](https://tekton.dev/), to build a continuous integration pipeline. The pipeline clones the bootcamp's sample app from Git, builds a container image, pushes it to OpenShift's internal registry, and deploys it.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Tekton Overview](../../../devops/tekton/index.md) or the OpenShift pages ([Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md), [Deployments](../../../openshift/deployments/index.md), [Pods](../../../openshift/pods/index.md), [Routes](../../../openshift/services-networking/routes.md)) that show the command you need. **You build the command yourself** by adapting the example to this lab. When those pages don't cover something, such as the `tkn` CLI, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the command yourself** by adapting the examples in the tutorials below to this lab. When those pages don't cover something, such as the `tkn` CLI, the step gives you the command and explains what it does.
 
-!!! tip "Keep the references open"
-    Open the [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) and [Pods](../../../openshift/pods/index.md) pages in other tabs before you start. They use `dev` and `myapp-pod` where this lab uses `tekton-lab` and the `greeting` app.
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Tekton Overview](../../../devops/tekton/index.md) | Tekton building blocks and the `tkn` CLI |
+| [How to use Operators](../../../openshift/operators/operatorUsage.md) | Installing operators from the web console and CLI |
+| [Projects and Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating projects |
+| [Deployments](../../../openshift/deployments/index.md) | Applying manifests and listing resources |
+| [Pods](../../../openshift/pods/index.md) | Listing pods |
+| [Services](../../../openshift/services-networking/services.md) | Exposing services |
+| [Routes](../../../openshift/services-networking/routes.md) | Getting route hostnames |
+| [Container Configuration](../../../openshift/configuration/index.md) | Setting environment variables |
+
+!!! tip "Keep the tutorials open"
+    Open the [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) and [Pods](../../../openshift/pods/index.md) tutorials in other tabs before you start. They use `dev` and `myapp-pod` where this lab uses `tekton-lab` and the `greeting` app.
 
 ## Prerequisites
 
@@ -48,14 +61,13 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 
 Skip this section if OpenShift Pipelines is already installed. Check with `oc get csv -n openshift-operators | grep pipelines`.
 
-Install the **Red Hat OpenShift Pipelines** operator from the web console or with a `Subscription`.
+Install the **Red Hat OpenShift Pipelines** operator from the web console or with a `Subscription`. Search for **Red Hat OpenShift Pipelines** in the console. For the CLI, set the Subscription's `name` to `openshift-pipelines-operator-rh`, `channel` to `latest`, `source` to `redhat-operators` and `sourceNamespace` to `openshift-marketplace`.
 
-- **Reference:** [How to use Operators, Installing via the Web Console](../../../openshift/operators/operatorUsage.md#installing-via-the-web-console) and [Installing via the CLI](../../../openshift/operators/operatorUsage.md#installing-via-the-cli). Search for **Red Hat OpenShift Pipelines** in the console. For the CLI, set the Subscription's `name` to `openshift-pipelines-operator-rh`, `channel` to `latest`, `source` to `redhat-operators` and `sourceNamespace` to `openshift-marketplace`.
 - **Check:** the operator status shows **Succeeded**, and `oc get pods -n openshift-pipelines` lists running Tekton pods.
 
 ## Tekton concepts
 
-Read the [Tekton Overview](../../../devops/tekton/index.md#tekton-overview) first. These are the resources you'll use:
+These are the resources you'll use:
 
 | Resource | What it is |
 | --- | --- |
@@ -69,7 +81,7 @@ Read the [Tekton Overview](../../../devops/tekton/index.md#tekton-overview) firs
 ## Setup
 
 1. Create a project named `tekton-lab` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `tekton-lab` instead of `dev`.
+    - **Hint:** create `tekton-lab` instead of `dev`.
     - **Check:** `oc project` shows `tekton-lab`.
 
 OpenShift Pipelines automatically creates a `pipeline` ServiceAccount in every project. PipelineRuns use it, and it has permission to push to the project's image streams and to create Deployments.
@@ -104,7 +116,7 @@ spec:
 - `script` is written into the container and run. `$(params.name)` is replaced with the parameter value before the step starts.
 
 2. Create the Task from `hello-task.yaml`, then list the Tasks in your project.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc apply -f`. It doesn't cover listing Tekton resources, so use this command to list the Tasks:
+    - **Hint:** the tutorials don't cover listing Tekton resources, so use this command to list the Tasks:
 
     ```bash
     tkn task list
@@ -115,7 +127,7 @@ spec:
     - **Check:** `hello` is in the list.
 
 3. Run the `hello` Task, override the `name` parameter with `Jedi`, and stream the logs.
-    - **Reference:** [Tekton Overview](../../../devops/tekton/index.md#tekton-overview) introduces the `tkn` CLI. It doesn't cover running a Task, so use this command:
+    - **Hint:** the tutorials don't cover running a Task, so use this command:
 
     ```bash
     tkn task start hello -p name=Jedi --showlog
@@ -136,7 +148,7 @@ spec:
     - **Check:** the log line says `Hello, Jedi!`.
 
 4. `tkn` created a **TaskRun** object for you. List the TaskRuns, then look at the pod that ran the step.
-    - **Reference:** [Pods, References](../../../openshift/pods/index.md#references) shows `oc get pods`. It doesn't cover TaskRuns, so use this command to list them: `tkn taskrun list`
+    - **Hint:** the tutorials don't cover TaskRuns, so use this command to list them: `tkn taskrun list`
     - **Check:** the TaskRun has status `Succeeded`, and the pod `hello-run-8xk2p-pod` (your suffix differs) has status `Completed`.
 
 ## Part 2: A build-and-deploy Pipeline
@@ -144,7 +156,7 @@ spec:
 Instead of writing every Task yourself, reuse the Tasks that OpenShift Pipelines ships in the `openshift-pipelines` namespace. You reference them with the **cluster resolver**.
 
 5. List the Tasks in the `openshift-pipelines` namespace.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc get <resource> <name>`. List `tasks` instead of a deployment, and select the namespace with `-n openshift-pipelines`.
+    - **Hint:** list `tasks` instead of a deployment, and select the namespace with `-n openshift-pipelines`.
     - **Check:** the list contains `git-clone`, `buildah` and `openshift-client`.
 
 This lab uses three of them:
@@ -243,7 +255,7 @@ spec:
 - The `deploy` script is idempotent: it creates the Deployment, Service and Route on the first run and only updates the image afterwards.
 
 6. Create the Pipeline from `pipeline.yaml` and look at it.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc apply -f`. It doesn't cover inspecting a Pipeline, so use this command:
+    - **Hint:** the tutorials don't cover inspecting a Pipeline, so use this command:
 
     ```bash
     tkn pipeline describe build-and-deploy
@@ -254,7 +266,7 @@ spec:
     - **Check:** the output lists the three Tasks `fetch-source`, `build-image` and `deploy`.
 
 7. Start a run of the Pipeline and stream the logs. Give the `source` workspace a new 1 GiB PersistentVolumeClaim for each run, created from a **volumeClaimTemplate**.
-    - **Reference:** [Tekton Overview](../../../devops/tekton/index.md#tekton-overview) introduces the `tkn` CLI. It doesn't cover starting a Pipeline or creating a workspace volume, so use one of these:
+    - **Hint:** the tutorials don't cover starting a Pipeline or creating a workspace volume, so use one of these:
 
     === "tkn"
 
@@ -310,7 +322,7 @@ spec:
     - **Check:** the logs show all three Tasks finishing, and `tkn pipelinerun list` shows the run with status `Succeeded`.
 
 8. Call the `greeting` app with the name `Tekton`.
-    - **Reference:** [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows how to get a Route's URL. Get the Route `greeting`, which the pipeline created, and call `/greeting?name=Tekton` over `http` with `curl`.
+    - **Hint:** get the Route `greeting`, which the pipeline created, and call `/greeting?name=Tekton` over `http` with `curl`.
     - **Check:** the response is JSON containing `"name":"Tekton"`.
 
 ## Part 3: The web console
@@ -322,7 +334,7 @@ spec:
     - **Check:** a new PipelineRun appears in the list and succeeds.
 
 11. Change the `GREETING` environment variable of the `greeting` Deployment to `Hello from the pipeline`, run the pipeline again, and check whether your setting survives the redeploy. Why does it?
-    - **Reference:** [Container Configuration, Environment Variable](../../../openshift/configuration/index.md#environment-variable) explains environment variables. It doesn't cover changing them on a running Deployment, so use this command:
+    - **Hint:** the tutorials don't cover changing them on a running Deployment, so use this command:
 
     ```bash
     oc set env deployment/greeting GREETING="Hello from the pipeline"
@@ -408,7 +420,7 @@ spec:
 - `EventListener` runs a pod and a Service that receive the webhook. The `github` interceptor passes only `push` events, and the listener uses the `pipeline` ServiceAccount to create the PipelineRun.
 
 13. Create the resources and expose the EventListener outside the cluster. Print its URL.
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows `oc apply -f`. [Services, References](../../../openshift/services-networking/services.md#references) shows `oc expose service`. The EventListener's Service is named `el-github-listener`. [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows how to get a Route's URL. Get the Route `el-github-listener` and print the URL with `echo`.
+    - **Hint:** the EventListener's Service is named `el-github-listener`. Get the Route `el-github-listener` and print the URL with `echo`.
     - **Check:** you get a URL such as `http://el-github-listener-tekton-lab.apps.example.com`.
 
 14. In your fork, open **Settings > Webhooks > Add webhook**. Set **Payload URL** to the URL above and **Content type** to `application/json`, then save.
@@ -418,7 +430,7 @@ spec:
         Your cluster must be reachable from the internet, so this step doesn't work with OpenShift Local.
 
 15. Change the default message in `sample-app/greeting/main.go`, then commit and push.
-    - **Reference:** [Tekton Overview](../../../devops/tekton/index.md#tekton-overview) introduces the `tkn` CLI. It doesn't cover listing runs, so use this command: `tkn pipelinerun list`
+    - **Hint:** the tutorials don't cover listing runs, so use this command: `tkn pipelinerun list`
     - **Check:** a new PipelineRun starts automatically after your push.
 
 !!! tip "Pipelines as Code"
@@ -426,9 +438,7 @@ spec:
 
 ## Cleanup
 
-Delete the `tekton-lab` project.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. It doesn't cover deleting a project, so use this command:
+Delete the `tekton-lab` project. The tutorials don't cover deleting a project, so use this command:
 
 ```bash
 oc delete project tekton-lab
