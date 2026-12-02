@@ -14,9 +14,17 @@ tags:
 
 In this lab you'll perform a zero-downtime rolling update on an OpenShift Deployment, record change causes in rollout history, simulate a failed image rollout, and execute an immediate rollback.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Rolling Updates and Rollbacks](../../../openshift/deployments/updates/index.md), [Deployments](../../../openshift/deployments/index.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or syntax you need. **You build the commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating and switching projects, deleting a project |
+| [Deployments](../../../openshift/deployments/index.md) | Applying Deployment manifests, checking rollout status |
+| [Rolling Updates and Rollbacks](../../../openshift/deployments/updates/index.md) | Updating a container image with `oc set image`, annotating change causes, watching rollout progress, viewing rollout history, rolling back with `oc rollout undo` |
+
+!!! tip "Keep the tutorials open"
     Open [Rolling Updates and Rollbacks](../../../openshift/deployments/updates/index.md) in a second tab before you start. This lab uses `jedi-deployment` and container `jedi-ws` where the documentation uses `my-deployment` and `nginx`.
 
 ## Prerequisites
@@ -27,7 +35,7 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: Deploy the initial application
 
 1. Create a project named `lab7` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `lab7` instead of `dev`.
+    - **Hint:** create `lab7` instead of `dev`.
     - **Check:** `oc project` shows `Using project "lab7"`.
 
 2. Save the initial manifest to `jedi-deployment.yaml` and deploy it with 3 replicas:
@@ -56,38 +64,32 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
                 - containerPort: 8080
     ```
 
-    - **Reference:** [Deployments, References](../../../openshift/deployments/index.md#references) shows applying manifests with `oc apply -f` and checking rollout status.
     - **Check:** `oc rollout status deployment/jedi-deployment` outputs `deployment "jedi-deployment" successfully rolled out`.
 
 ## Part 2: Perform a rolling update
 
 3. Update the container image of `jedi-ws` in `jedi-deployment` to `quay.io/nginx/nginx-unprivileged:1.29` and record the change cause.
-    - **Reference:** [Rolling Updates and Rollbacks, References](../../../openshift/deployments/updates/index.md#references) shows `oc set image` and annotating `kubernetes.io/change-cause`. Set the image for `jedi-ws=quay.io/nginx/nginx-unprivileged:1.29` and annotate with `"Upgrade to nginx 1.29"`.
+    - **Hint:** set the image for `jedi-ws=quay.io/nginx/nginx-unprivileged:1.29` and annotate with `"Upgrade to nginx 1.29"`.
     - **Check:** `oc get deployment jedi-deployment -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'` shows `quay.io/nginx/nginx-unprivileged:1.29`.
 
 4. Watch the rollout progress until all 3 replicas are updated and ready.
-    - **Reference:** [Rolling Updates and Rollbacks, References](../../../openshift/deployments/updates/index.md#references) shows `oc rollout status`.
     - **Check:** `oc rollout status deployment/jedi-deployment` finishes with `deployment "jedi-deployment" successfully rolled out`.
 
 5. View the rollout history and verify that revision 2 records your change cause.
-    - **Reference:** [Rolling Updates and Rollbacks, References](../../../openshift/deployments/updates/index.md#references) shows `oc rollout history`.
     - **Check:** `oc rollout history deployment/jedi-deployment` lists revisions 1 and 2 with change cause `Upgrade to nginx 1.29`.
 
 ## Part 3: Deploy a broken release and roll back
 
 6. Update the image to `quay.io/nginx/nginx-unprivileged:9.99` (a non-existent tag) and observe how rolling updates protect existing traffic.
-    - **Reference:** [Rolling Updates and Rollbacks, References](../../../openshift/deployments/updates/index.md#references). Set the image to tag `9.99`, annotate with `"Upgrade to nginx 9.99"`, and check pod status.
+    - **Hint:** set the image to tag `9.99`, annotate with `"Upgrade to nginx 9.99"`, and check pod status.
     - **Check:** `oc get pods -l app=jedi` shows 1 new pod in `ErrImagePull`/`ImagePullBackOff`, while the 3 working pods on version 1.29 remain running and serving traffic.
 
 7. Roll back the deployment to the previous working revision and verify all 3 pods are healthy.
-    - **Reference:** [Rolling Updates and Rollbacks, References](../../../openshift/deployments/updates/index.md#references) shows `oc rollout undo`.
     - **Check:** `oc rollout undo deployment/jedi-deployment` rolls back the deployment, `oc rollout status` succeeds, and `oc get deployment jedi-deployment -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'` returns `quay.io/nginx/nginx-unprivileged:1.29`.
 
 ## Cleanup
 
-Delete the `lab7` project and all resources created in this lab.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. To delete the project:
+Delete the `lab7` project and all resources created in this lab:
 
 ```bash
 oc delete project lab7

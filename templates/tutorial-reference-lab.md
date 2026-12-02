@@ -16,14 +16,19 @@ Path variable used below (see README "Relative links"):
   <TUTORIAL_PATH>  relative path from this page to the tutorials folder,
                    for example ../../../containers
 
+HOW TUTORIAL LINKS WORK
+Links to tutorials go in ONE table at the top of the lab ("Tutorial
+references"), one row per main tutorial page with the concepts it covers.
+Do not link tutorial sections or steps in each step of the lab.
+
 HOW A STEP IS WRITTEN
 Every step starts with a GOAL and ends with a CHECK. In between, choose one
-pattern depending on what the tutorial covers:
+pattern depending on what the tutorials cover:
 
-  A. Covered           -> Reference link only. The learner builds the command.
-  B. Partly or not     -> Reference link for what is covered, then the command
-     covered              with an explanation (the "assisted" pattern).
-  C. Manual step       -> No Reference and no command.
+  A. Covered           -> Goal and Check only (add a Hint for what to change).
+  B. Partly or not     -> Hint for what is covered, then the command with an
+     covered              explanation (the "assisted" pattern).
+  C. Manual step       -> No Hint and no command.
 -->
 
 # <TOPIC> Lab: Tutorial Reference
@@ -32,7 +37,14 @@ pattern depending on what the tutorial covers:
 
 <ONE_SENTENCE_LAB_SUMMARY: what the learner will build, run or deploy.>
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [<TUTORIAL_TITLE>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md) that shows the command you need. **You build the command yourself** by adapting the tutorial's example to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the command yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
+
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [<TUTORIAL_TITLE>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md) | <CONCEPTS_THIS_LAB_USES, comma separated> |
+| [<TUTORIAL_TITLE>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md) | <CONCEPTS_THIS_LAB_USES, comma separated> |
 
 !!! tip "Keep the tutorials open"
     Open the [<TUTORIAL_TITLE>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md) in a second tab before you start. <ONE_SENTENCE_ON_HOW_TUTORIAL_EXAMPLES_DIFFER_FROM_THIS_LAB, for example: "This lab uses `greeting` where the tutorial uses `my-web-app`.">
@@ -45,23 +57,22 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: <PART_TITLE>
 
 <!--
-PATTERN A: the tutorial covers the command.
-Link the section and say what to change from the tutorial's example.
-Do not include the command.
+PATTERN A: the tutorials cover the command.
+Write the goal and the check. Add a Hint only if the learner must change
+something from the tutorial's example. Do not include the command.
 -->
 
 1. <GOAL: what the learner must achieve, written as an instruction. Do not include the command.>
-    - **Reference:** [<TUTORIAL_TITLE>, step <N>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md#<anchor>). <OPTIONAL: what to change from the tutorial's example, for example "Use `-e` to set a variable".>
+    - **Hint:** <OPTIONAL: what to change from the tutorial's example, for example "Use `-e` to set a variable".>
     - **Check:** <OBSERVABLE_RESULT the learner can verify, for example output text or state.>
 
 <!--
-PATTERN B: the tutorial does NOT cover the command, or covers only part of it.
+PATTERN B: the tutorials do NOT cover the command, or cover only part of it.
 This is the "assisted" pattern: give the command and explain it, so the
 learner understands what they are running. Use it for the missing part only.
-If the tutorial covers part of the step, link that part first.
 
 Include, in this order:
-  1. Reference line: what the tutorial covers and what it doesn't.
+  1. Hint line: what the tutorials cover and what they don't.
   2. The command in a code block.
   3. An explanation. Use a "Part | What it does" table when the command has
      two or more parts to explain. Use one or two sentences when it has one.
@@ -71,7 +82,7 @@ Include, in this order:
 -->
 
 2. <GOAL>
-    - **Reference:** [<TUTORIAL_TITLE>, step <N>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md#<anchor>) shows <WHAT_IS_COVERED>. It doesn't cover <WHAT_IS_MISSING>, so use this command:
+    - **Hint:** the tutorials show <WHAT_IS_COVERED>. They don't cover <WHAT_IS_MISSING>, so use this command:
 
     ```bash
     <COMMAND>
@@ -94,12 +105,12 @@ Use this when the learner only needs one extra piece.
 -->
 
 3. <GOAL>
-    - **Reference:** [<TUTORIAL_TITLE>, step <N>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md#<anchor>) shows <WHAT_IS_COVERED>. It doesn't cover <WHAT_IS_MISSING>, so add this flag: `<FLAG>`
+    - **Hint:** the tutorials don't cover <WHAT_IS_MISSING>, so add this flag: `<FLAG>`
     - **Check:** <OBSERVABLE_RESULT>
 
 <!--
 PATTERN C: manual step (for example a click in a web console).
-Leave out Reference. Keep Check if there is something to verify.
+Leave out Hint. Keep Check if there is something to verify.
 -->
 
 4. <GOAL>
@@ -124,7 +135,7 @@ the file never drift apart:
 
 <!--
 Explain each instruction, key, or flag that the tutorials don't already cover.
-Delete bullets for items the tutorial explains and link the tutorial instead.
+Delete bullets for items the tutorials already explain.
 -->
 
 - `<INSTRUCTION_OR_KEY>` <WHAT_IT_DOES>
@@ -133,7 +144,6 @@ Delete bullets for items the tutorial explains and link the tutorial instead.
 <!-- Optional: one paragraph on the concept the file demonstrates. -->
 
 5. <GOAL>
-    - **Reference:** [<TUTORIAL_TITLE>, step <N>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md#<anchor>)
     - **Check:** <OBSERVABLE_RESULT>
 
 <!-- Repeat Parts and steps. Keep step numbers continuous across Parts. -->
@@ -157,8 +167,6 @@ tutorials don't cover, for example:
 ## Cleanup
 
 <GOAL: what to remove or keep.>
-
-- **Reference:** [<TUTORIAL_TITLE>, step <N>](<TUTORIAL_PATH>/<TUTORIAL_FILE>.md#<anchor>)
 
 <WHAT_TO_KEEP_FOR_THE_NEXT_LAB, with a link, or delete this line.>
 

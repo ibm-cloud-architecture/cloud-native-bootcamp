@@ -14,9 +14,18 @@ tags:
 
 In this lab you'll isolate pods using Kubernetes `NetworkPolicy` resources to enforce zero-trust network segmentation, allowing ingress traffic only from clients with specific labels.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Network Policies](../../../openshift/services-networking/network-policies.md), [Labels, Selectors, and Annotations](../../../openshift/pods/tagging/index.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or syntax you need. **You build the manifests and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifests and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Network Policies](../../../openshift/services-networking/network-policies.md) | Allowing ingress traffic from specific pods with `ingress.from.podSelector.matchLabels`, and testing which traffic is blocked |
+| [Labels, Selectors, and Annotations](../../../openshift/pods/tagging/index.md) | Updating labels on a running pod with `oc label` |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating, switching to, and deleting a project |
+| [Debugging Applications](../../../openshift/pods/troubleshooting/index.md) | Retrieving pod IPs and testing connectivity between pods |
+
+!!! tip "Keep the tutorials open"
     Open [Network Policies](../../../openshift/services-networking/network-policies.md) in a second tab before you start. Once a Pod is selected by any policy specifying `policyTypes: [Ingress]`, all ingress traffic not explicitly matched is denied.
 
 ## Prerequisites
@@ -27,7 +36,7 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
 ## Part 1: Deploy test pods and verify unisolated traffic
 
 1. Create a project named `lab10` and switch to it.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Create `lab10` instead of `dev`.
+    - **Hint:** the tutorial's example creates a project named `dev`. Create `lab10` instead.
     - **Check:** `oc project` shows `Using project "lab10"`.
 
 2. Deploy the target secure pod (`network-policy-secure-pod` with label `app: secure-app`) and an unlabeled client pod (`network-policy-client-pod`):
@@ -63,7 +72,7 @@ This lab uses a **tutorial reference** format. Each step gives you a goal and po
     - **Check:** both pods reach `Running` and `1/1` Ready.
 
 3. Verify that the client pod can reach the secure pod before any NetworkPolicy is applied.
-    - **Reference:** [Debugging Applications, Commands to debug with](../../../openshift/pods/troubleshooting/index.md#commands-to-debug-with) shows retrieving pod IPs and testing connectivity. Query the secure pod IP:
+    - **Hint:** query the secure pod IP:
 
     ```bash
     SECURE_POD_IP=$(oc get pod network-policy-secure-pod -o jsonpath='{.status.podIP}')
@@ -82,13 +91,13 @@ Create a manifest file named `secure-app-policy.yaml` meeting these requirements
 - Ingress rule: allow from pods with label `allow-access: "true"`
 
 4. Write and apply `secure-app-policy.yaml`.
-    - **Reference:** [Network Policies, Allow Traffic from Specific Pods](../../../openshift/services-networking/network-policies.md#references) shows configuring ingress from labelled pods using `ingress.from.podSelector.matchLabels`.
+    - **Hint:** configure the ingress rule with `ingress.from.podSelector.matchLabels`.
     - **Check:** `oc apply -f secure-app-policy.yaml` creates the policy, and `oc describe networkpolicy secure-app-policy` lists `Allowing ingress traffic: ... PodSelector: allow-access=true`.
 
 ## Part 3: Validate traffic restrictions and dynamic labeling
 
 5. Test connectivity from the unlabeled client pod and confirm traffic is blocked.
-    - **Reference:** [Network Policies, References](../../../openshift/services-networking/network-policies.md#references). Attempt to curl the secure pod:
+    - **Hint:** attempt to curl the secure pod:
 
     ```bash
     oc exec network-policy-client-pod -- curl -s --max-time 5 "http://${SECURE_POD_IP}:8080" || echo "Connection blocked"
@@ -97,7 +106,7 @@ Create a manifest file named `secure-app-policy.yaml` meeting these requirements
     - **Check:** the command times out and prints `Connection blocked`.
 
 6. Dynamically add the label `allow-access=true` to `network-policy-client-pod` and re-test connectivity.
-    - **Reference:** [Labels, Selectors, and Annotations, References](../../../openshift/pods/tagging/index.md#references) shows updating labels with `oc label pod <pod-name> <key>=<value>`. Label the client pod and send an HTTP request:
+    - **Hint:** update labels with `oc label pod <pod-name> <key>=<value>`. Label the client pod and send an HTTP request:
 
     ```bash
     oc label pod network-policy-client-pod allow-access=true
@@ -108,9 +117,7 @@ Create a manifest file named `secure-app-policy.yaml` meeting these requirements
 
 ## Cleanup
 
-Delete the `lab10` project and all resources created in this lab.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references) shows project management. To delete the project:
+Delete the `lab10` project and all resources created in this lab. To delete the project:
 
 ```bash
 oc delete project lab10

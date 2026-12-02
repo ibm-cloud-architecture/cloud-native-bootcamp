@@ -14,9 +14,18 @@ tags:
 
 A legacy "hello" web service cannot be containerized yet: it must run on a full Fedora operating system. In this lab, you run it as a **virtual machine** on OpenShift alongside containers, access its serial console, manage its lifecycle with `virtctl`, and expose it to other containers and external users using standard Kubernetes Services and OpenShift Routes.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [OpenShift Virtualization](../../../openshift/virtualization/index.md), [Services](../../../openshift/services-networking/services.md), [Routes](../../../openshift/services-networking/routes.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or manifest syntax you need. **You build the manifests and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command or manifest and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifests and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command or manifest and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [OpenShift Virtualization](../../../openshift/virtualization/index.md) | KubeVirt architecture (`VirtualMachine`, `VirtualMachineInstance`, `virt-launcher`), instance types, OS preferences, `containerDisk`, cloud-init configuration, `oc get vm,vmi`, `virtctl console`, `virtctl restart`, `virtctl stop`, `virtctl start`, `virtctl create vm`, DataVolumes, DataSource golden images, masquerade networking, and Services for VMs |
+| [Services](../../../openshift/services-networking/services.md) | Service manifest syntax |
+| [Routes](../../../openshift/services-networking/routes.md) | Exposing a Service with `oc expose service` |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating and deleting projects |
+
+!!! tip "Keep the tutorials open"
     Open [OpenShift Virtualization](../../../openshift/virtualization/index.md) in a second tab before you start. It explains KubeVirt architecture (`VirtualMachine`, `VirtualMachineInstance`, `virt-launcher`), `virtctl` commands, storage types, and networking.
 
 ## Prerequisites
@@ -32,7 +41,6 @@ oc new-project vm-lab
 ## Part 1: Define and Deploy a VirtualMachine
 
 1. Create a `VirtualMachine` manifest named `fedora-vm.yaml`.
-    - **Reference:** [OpenShift Virtualization, Key concepts](../../../openshift/virtualization/index.md#key-concepts) describes instance types (`u1.small`), OS preferences (`fedora`), `containerDisk`, and cloud-init configuration.
     - Sizing: `u1.small` instance type (1 vCPU, 2 GiB RAM) with `fedora` preference.
     - Template labels: `app: fedora-vm` (used by Kubernetes Services).
     - Disk: `containerDisk` with image `quay.io/containerdisks/fedora:43`.
@@ -92,7 +100,6 @@ oc new-project vm-lab
         On a cluster with ARM (aarch64) worker nodes, use the `fedora.arm64` preference.
 
 2. Apply the VM manifest and inspect the resources created.
-    - **Reference:** [OpenShift Virtualization, Working with VMs](../../../openshift/virtualization/index.md#working-with-vms) shows `oc get vm,vmi`.
     - Apply and watch:
 
     ```bash
@@ -112,7 +119,6 @@ oc new-project vm-lab
 ## Part 2: Access the VM Console
 
 3. Open the VM serial console and verify the web service.
-    - **Reference:** [OpenShift Virtualization, Working with VMs](../../../openshift/virtualization/index.md#working-with-vms) shows `virtctl console`.
 
     ```bash
     virtctl console fedora-vm
@@ -132,7 +138,6 @@ oc new-project vm-lab
 ## Part 3: Manage VM Lifecycle and Ephemeral Disks
 
 4. Verify that `containerDisk` volumes are ephemeral across restarts.
-    - **Reference:** [OpenShift Virtualization, Key concepts](../../../openshift/virtualization/index.md#key-concepts) explains that `containerDisk` resets on restart. [Working with VMs](../../../openshift/virtualization/index.md#working-with-vms) shows `virtctl restart`.
     - Connect to the VM console, create a test file: `echo "I was here" > ~/note.txt`, and exit the console.
     - Restart the VM:
 
@@ -150,7 +155,6 @@ oc new-project vm-lab
     - **Check:** `ls ~/note.txt` returns `No such file or directory` because the root filesystem resets to the original container image.
 
 5. Stop and restart the VM using `virtctl`.
-    - **Reference:** [OpenShift Virtualization, Working with VMs](../../../openshift/virtualization/index.md#working-with-vms) shows `virtctl stop` and `virtctl start`.
 
     ```bash
     virtctl stop fedora-vm
@@ -164,7 +168,6 @@ oc new-project vm-lab
 ## Part 4: Expose the VM via Service and Route
 
 6. Create a Kubernetes Service to route traffic from container pods to the VM web server.
-    - **Reference:** [OpenShift Virtualization, Networking](../../../openshift/virtualization/index.md#networking) explains masquerade binding and Services. [Services, References](../../../openshift/services-networking/services.md#references) shows Service syntax.
     - Target: selector `app: fedora-vm`, port `80`, targetPort `8080`.
 
     ```yaml title="fedora-vm-service.yaml"
@@ -192,7 +195,6 @@ oc new-project vm-lab
     - **Check:** `oc exec client -- curl -s fedora-vm` returns `Hello from a virtual machine running on Kubernetes!`.
 
 7. Expose the Service externally with an OpenShift Route.
-    - **Reference:** [Routes, Commands](../../../openshift/services-networking/routes.md#commands) shows `oc expose service`.
 
     ```bash
     oc expose service fedora-vm
@@ -204,7 +206,6 @@ oc new-project vm-lab
 ## Part 5 (optional): Create a VM with Persistent Golden Image Storage
 
 8. Provision a VM with persistent disk storage cloned from OpenShift's built-in RHEL 9 golden image.
-    - **Reference:** [OpenShift Virtualization, Working with VMs](../../../openshift/virtualization/index.md#working-with-vms) shows `virtctl create vm` with `--volume-import`. [Storage](../../../openshift/virtualization/index.md#storage) explains DataVolumes and DataSource golden images.
 
     ```bash
     virtctl create vm --name rhel9-vm \
@@ -221,8 +222,6 @@ oc new-project vm-lab
 ## Cleanup
 
 Delete the project to remove the VM, Service, Route, and client pod.
-
-- **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references).
 
 ```bash
 oc delete project vm-lab

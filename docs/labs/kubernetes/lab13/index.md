@@ -16,9 +16,17 @@ tags:
 
 In this lab you'll implement end-to-end cloud-native observability for the `greeting` microservice across the three core signals: querying **metrics** with PromQL, triggering automated **alerts** with PrometheusRule, analyzing distributed **traces** in Jaeger, and correlating **structured logs** via trace IDs.
 
-This lab uses a **tutorial reference** format. Each step gives you a goal and points to the section of the [Observability](../../../openshift/observability/index.md), [Helm & Kustomize](../../../openshift/packaging/index.md), or [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) documentation that shows the command or query syntax you need. **You build the queries and commands yourself** by adapting the documentation examples to this lab. When the documentation doesn't cover something, the step gives you the command and explains what it does.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the queries and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command and explains what it does.
 
-!!! tip "Keep the documentation open"
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [Observability](../../../openshift/observability/index.md) | Application metrics endpoints, PromQL queries for the RED method (Rate, Errors, Duration), `PrometheusRule` schema for alerting, OpenTelemetry span hierarchies, and log-to-trace correlation |
+| [Helm & Kustomize](../../../openshift/packaging/index.md) | Installing Helm releases with `helm install` |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating projects with `oc new-project` and deleting them |
+
+!!! tip "Keep the tutorials open"
     Open [Observability](../../../openshift/observability/index.md) in a second tab before you start. It provides PromQL templates for the RED method (Rate, Errors, Duration) and explains OTel tracing and Prometheus alerting rules.
 
 ## Prerequisites
@@ -32,8 +40,7 @@ cd sample-app
 
 ## Part 1: Deploy Jaeger and instrument the Greeting service
 
-1. Create a project named `observability-lab` and deploy Jaeger for distributed tracing.
-    - **Reference:** [Projects/Namespaces, References](../../../openshift/core-concepts/namespaces-projects/index.md#references). Deploy Jaeger and expose its UI:
+1. Create a project named `observability-lab`, deploy Jaeger for distributed tracing, and expose its UI:
 
     ```bash
     oc new-project observability-lab
@@ -46,7 +53,6 @@ cd sample-app
     - **Check:** `oc get deployment/jaeger` shows 1 available replica, and the Route URL opens the Jaeger web UI.
 
 2. Install the `greeting` Helm chart configured with OpenTelemetry tracing pointing to Jaeger and a Prometheus ServiceMonitor.
-    - **Reference:** [Helm & Kustomize, Helm](../../../openshift/packaging/index.md#helm) shows `helm install`. [Observability, Scraping your application](../../../openshift/observability/index.md#scraping-your-application) explains ServiceMonitors.
 
     ```bash
     helm install greeting ./helm/greeting --wait \
@@ -58,8 +64,7 @@ cd sample-app
 
 ## Part 2: Scrape and query Prometheus Metrics
 
-3. Inspect the raw Prometheus metrics endpoint exposed by the application.
-    - **Reference:** [Observability, OpenTelemetry](../../../openshift/observability/index.md#opentelemetry) describes application metrics endpoints. Run port forwarding and curl:
+3. Inspect the raw Prometheus metrics endpoint exposed by the application. Run port forwarding and curl:
 
     ```bash
     oc port-forward service/greeting 8080:8080 &
@@ -82,7 +87,7 @@ cd sample-app
     - **Check:** `oc get pod load` shows status `Running`.
 
 5. Query the metrics in OpenShift web console under **Observe > Metrics** (or Prometheus UI at `http://localhost:9090`).
-    - **Reference:** [Observability, What to measure](../../../openshift/observability/index.md#what-to-measure) shows PromQL queries for the RED method:
+    - **Hint:** use these PromQL queries for the RED method:
         - Request rate by status code: `sum by (code) (rate(greeting_requests_total[5m]))`
         - Error ratio: `sum(rate(greeting_requests_total{code=~"5.."}[5m])) / sum(rate(greeting_requests_total[5m]))`
         - 95th percentile latency: `histogram_quantile(0.95, sum by (le) (rate(greeting_request_duration_seconds_bucket[5m])))`
@@ -90,8 +95,7 @@ cd sample-app
 
 ## Part 3: Configure Prometheus Alerting Rules
 
-6. Create a PrometheusRule alert that triggers when the service error ratio exceeds 10% for over 1 minute.
-    - **Reference:** [Observability, Scraping your application](../../../openshift/observability/index.md#scraping-your-application) shows the `PrometheusRule` schema. Apply the alert definition:
+6. Create a PrometheusRule alert that triggers when the service error ratio exceeds 10% for over 1 minute. Apply the alert definition:
 
     ```bash
     oc apply -f observability/greeting-alerts.yaml
@@ -102,11 +106,9 @@ cd sample-app
 ## Part 4: Analyze Distributed Traces and Correlate Logs
 
 7. Open the Jaeger UI and search for slow traces from the `greeting` service with Min Duration `250ms`.
-    - **Reference:** [Observability, OpenTelemetry](../../../openshift/observability/index.md#opentelemetry) describes span hierarchies.
     - **Check:** opening a trace reveals the `slow dependency` child span consuming ~300ms of the total request duration.
 
-8. Correlate JSON log entries to Jaeger traces using the embedded `trace_id`.
-    - **Reference:** [Observability, The three signals](../../../openshift/observability/index.md#the-three-signals) explains log-to-trace correlation. Query the logs:
+8. Correlate JSON log entries to Jaeger traces using the embedded `trace_id`. Query the logs:
 
     ```bash
     oc logs deployment/greeting | grep '"path":"/greeting"' | grep -v '"duration_ms":0' | tail -1
@@ -118,8 +120,6 @@ cd sample-app
 ## Cleanup
 
 Delete the load generator, uninstall the Helm release, and delete the project.
-
-- **Reference:** [Helm & Kustomize, Helm](../../../openshift/packaging/index.md#helm) and [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md#references).
 
 ```bash
 oc delete pod load
