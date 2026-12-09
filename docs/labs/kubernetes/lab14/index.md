@@ -1,33 +1,50 @@
 ---
 tags:
   - Lab
-  - Virtualization
-  - OpenShift
   - Intermediate
+  - Virtualization
+  - KubeVirt
+  - OpenShift
+  - Kubernetes
 ---
 
-# Lab 14 - Virtual Machines
+# Virtual Machines Lab
 
 <span class="lab-badge">45 min</span> <span class="lab-badge">Intermediate</span> <span class="lab-badge">OpenShift Virtualization</span>
 
-## Problem
+A legacy "hello" web service cannot be containerized yet: it must run on a full Fedora operating system. In this lab, you run it as a **virtual machine** on OpenShift alongside containers, access its serial console, manage its lifecycle with `virtctl`, and expose it to other containers and external users using standard Kubernetes Services and OpenShift Routes.
 
-A legacy "hello" web service can't be containerized yet: it has to run on a full Fedora operating system. Run it as a **virtual machine** on OpenShift, next to your containers, and make it reachable the same way you would a containerized app.
+This lab uses a **tutorial reference** format. Each step gives you a goal. **You build the manifests and commands yourself** by adapting the examples in the tutorials below to this lab. When the tutorials don't cover something, the step gives you the command or manifest and explains what it does.
 
-See [OpenShift Virtualization](../../../openshift/virtualization/index.md) for the concepts.
+## Tutorial references
+
+| Tutorial | Concepts it covers |
+| --- | --- |
+| [OpenShift Virtualization](../../../openshift/virtualization/index.md) | KubeVirt architecture (`VirtualMachine`, `VirtualMachineInstance`, `virt-launcher`), instance types, OS preferences, `containerDisk`, cloud-init configuration, `oc get vm,vmi`, `virtctl console`, `virtctl restart`, `virtctl stop`, `virtctl start`, `virtctl create vm`, DataVolumes, DataSource golden images, masquerade networking, and Services for VMs |
+| [Services](../../../openshift/services-networking/services.md) | Service manifest syntax |
+| [Routes](../../../openshift/services-networking/routes.md) | Exposing a Service with `oc expose service` |
+| [Projects/Namespaces](../../../openshift/core-concepts/namespaces-projects/index.md) | Creating and deleting projects |
+
+!!! tip "Keep the tutorials open"
+    Open [OpenShift Virtualization](../../../openshift/virtualization/index.md) in a second tab before you start. It explains KubeVirt architecture (`VirtualMachine`, `VirtualMachineInstance`, `virt-launcher`), `virtctl` commands, storage types, and networking.
 
 ## Prerequisites
 
 - An OpenShift cluster with the **OpenShift Virtualization** operator installed, and worker nodes that support virtualization (bare metal, or cloud instances with virtualization enabled). See [Lab Environments](../../../lab-environments.md#virtualization).
-- The `virtctl` CLI. In the web console, open the **?** menu > **Command Line Tools** and download **virtctl**, or on macOS run `brew install virtctl`.
+- The `virtctl` CLI installed. In the web console, open the **?** menu > **Command Line Tools** and download **virtctl**, or on macOS run `brew install virtctl`.
+- Create a project named `vm-lab`:
 
 ```bash
 oc new-project vm-lab
 ```
 
-## Part 1: Create a VM
+## Part 1: Define and Deploy a VirtualMachine
 
-1. Save this VirtualMachine as `fedora-vm.yaml`. It sizes the VM with the `u1.small` **instance type** (1 vCPU, 2 GiB), applies the `fedora` **preference**, boots from a Fedora `containerDisk`, and uses **cloud-init** to create a user and start a small web server on port 8080:
+1. Create a `VirtualMachine` manifest named `fedora-vm.yaml`.
+    - Sizing: `u1.small` instance type (1 vCPU, 2 GiB RAM) with `fedora` preference.
+    - Template labels: `app: fedora-vm` (used by Kubernetes Services).
+    - Disk: `containerDisk` with image `quay.io/containerdisks/fedora:43`.
+    - Cloud-init: create user `fedora` with password `bootcamp`, write `/srv/www/index.html`, and start a systemd web service on port `8080`.
 
     ```yaml title="fedora-vm.yaml"
     apiVersion: kubevirt.io/v1
@@ -45,7 +62,7 @@ oc new-project vm-lab
       template:
         metadata:
           labels:
-            app: fedora-vm        # Services select the VM by this label
+            app: fedora-vm
         spec:
           domain:
             devices: {}
@@ -82,7 +99,8 @@ oc new-project vm-lab
     !!! note "ARM clusters"
         On a cluster with ARM (aarch64) worker nodes, use the `fedora.arm64` preference.
 
-2. Create the VM and watch it start. Which three objects represent it, and how are they related?
+2. Apply the VM manifest and inspect the resources created.
+    - Apply and watch:
 
     ```bash
     oc apply -f fedora-vm.yaml
@@ -90,93 +108,104 @@ oc new-project vm-lab
     oc get pods -l app=fedora-vm -w
     ```
 
-    Once the pod is `Running`, `oc get vmi` shows the VM's IP address and node. Also open **Virtualization > VirtualMachines** in the web console.
+    | Object | Purpose |
+    | --- | --- |
+    | `VirtualMachine` (VM) | Desired configuration and lifecycle state (`runStrategy: Always`). Persists when stopped. |
+    | `VirtualMachineInstance` (VMI) | Ephemeral runtime instance created when the VM runs. Contains assigned IP and node name. |
+    | `virt-launcher` pod | Kubernetes pod hosting QEMU/KVM. Inherits template labels (`app: fedora-vm`) to route Service traffic. |
 
-## Part 2: Log in
+    - **Check:** `oc get vm,vmi` shows `fedora-vm` with Status/Phase `Running`, and the `virt-launcher` pod reaches status `Running`.
 
-3. Open the VM's serial console and log in as `fedora` / `bootcamp`. It can take a minute or two after the pod starts before the login prompt appears. Check that the web server is running, then exit with ++ctrl+bracket-right++.
+## Part 2: Access the VM Console
 
-    ??? success "Solution"
-        ```bash
-        virtctl console fedora-vm
-        ```
+3. Open the VM serial console and verify the web service.
 
-        Inside the VM:
+    ```bash
+    virtctl console fedora-vm
+    ```
 
-        ```bash
-        systemctl status hello-web --no-pager
-        curl localhost:8080
-        ```
+    - Log in with username `fedora` and password `bootcamp`.
+    - Inside the guest OS, check the web server:
 
-        The web console's **Console** tab on the VM page gives you the same serial console, plus a graphical VNC console.
+    ```bash
+    systemctl status hello-web --no-pager
+    curl localhost:8080
+    ```
 
-## Part 3: Lifecycle
+    - Exit the serial console with ++ctrl+bracket-right++.
+    - **Check:** `curl localhost:8080` returns `Hello from a virtual machine running on Kubernetes!`.
 
-4. Inside the VM, create a file: `echo "I was here" > ~/note.txt`. Then **restart** the VM with `virtctl`, log in again, and look for the file. What happened, and why?
+## Part 3: Manage VM Lifecycle and Ephemeral Disks
 
-    ??? success "Solution"
-        ```bash
-        virtctl restart fedora-vm
-        oc get vmi -w          # the VMI is deleted and recreated
-        virtctl console fedora-vm
-        ls ~/note.txt          # No such file or directory
-        ```
+4. Verify that `containerDisk` volumes are ephemeral across restarts.
+    - Connect to the VM console, create a test file: `echo "I was here" > ~/note.txt`, and exit the console.
+    - Restart the VM:
 
-        The root disk is a **containerDisk**: an image pulled from a registry, like a container's filesystem. It's reset every time the VM starts. Real workloads use a persistent disk (a DataVolume backed by a PVC). See Part 5.
+    ```bash
+    virtctl restart fedora-vm
+    oc get vmi -w
+    ```
 
-5. **Stop** the VM and look at what's left. Then start it again.
+    - Reconnect with `virtctl console fedora-vm`, log in, and check for the file:
 
-    ??? success "Solution"
-        ```bash
-        virtctl stop fedora-vm
-        oc get vm,vmi,pods     # the VM remains (Stopped); the VMI and its pod are gone
-        virtctl start fedora-vm
-        ```
+    ```bash
+    ls ~/note.txt
+    ```
 
-## Part 4: Networking
+    - **Check:** `ls ~/note.txt` returns `No such file or directory` because the root filesystem resets to the original container image.
 
-6. Create a Service named `fedora-vm` that exposes the VM's web server (port `8080`) on port `80`, then call it from a **container** in the same project.
+5. Stop and restart the VM using `virtctl`.
 
-    ??? success "Solution"
-        ```yaml title="fedora-vm-service.yaml"
-        apiVersion: v1
-        kind: Service
-        metadata:
-          name: fedora-vm
-        spec:
-          selector:
-            app: fedora-vm
-          ports:
-            - port: 80
-              targetPort: 8080
-        ```
+    ```bash
+    virtctl stop fedora-vm
+    oc get vm,vmi,pods
+    virtctl start fedora-vm
+    oc get vm,vmi
+    ```
 
-        ```bash
-        oc apply -f fedora-vm-service.yaml
-        oc run client --image=registry.access.redhat.com/ubi9/ubi-minimal -- sleep infinity
-        oc wait --for=condition=Ready pod/client
-        oc exec client -- curl -s fedora-vm
-        ```
+    - **Check:** when stopped, `oc get vm` shows status `Stopped` (`runStrategy: Halted`), while the VMI and `virt-launcher` pod are removed. When started, a new VMI and pod are provisioned.
 
-        `virtctl expose vm fedora-vm --name fedora-vm --port 80 --target-port 8080` creates the same Service.
+## Part 4: Expose the VM via Service and Route
 
-7. Publish it outside the cluster with a Route, and open it in your browser.
+6. Create a Kubernetes Service to route traffic from container pods to the VM web server.
+    - Target: selector `app: fedora-vm`, port `80`, targetPort `8080`.
 
-    ??? success "Solution"
-        ```bash
-        oc expose service fedora-vm
-        curl "http://$(oc get route fedora-vm -o jsonpath='{.spec.host}')"
-        ```
+    ```yaml title="fedora-vm-service.yaml"
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: fedora-vm
+    spec:
+      selector:
+        app: fedora-vm
+      ports:
+        - port: 80
+          targetPort: 8080
+    ```
 
-        ```text
-        Hello from a virtual machine running on Kubernetes!
-        ```
+    - Apply the Service and test access from a client pod:
 
-        Containers and VMs use the same Services, Routes, DNS names and NetworkPolicies. A containerized frontend can call a VM backend by name, which is how teams modernize one piece at a time.
+    ```bash
+    oc apply -f fedora-vm-service.yaml
+    oc run client --image=registry.access.redhat.com/ubi9/ubi-minimal -- sleep infinity
+    oc wait --for=condition=Ready pod/client
+    oc exec client -- curl -s fedora-vm
+    ```
 
-## Part 5 (optional): A VM with a persistent disk
+    - **Check:** `oc exec client -- curl -s fedora-vm` returns `Hello from a virtual machine running on Kubernetes!`.
 
-8. Create a RHEL 9 VM whose disk is cloned from OpenShift's **golden image**, so changes survive restarts. Log in with SSH, restart the VM, and confirm a file you create is still there.
+7. Expose the Service externally with an OpenShift Route.
+
+    ```bash
+    oc expose service fedora-vm
+    curl "http://$(oc get route fedora-vm -o jsonpath='{.spec.host}')"
+    ```
+
+    - **Check:** the Route URL returns `Hello from a virtual machine running on Kubernetes!`.
+
+## Part 5 (optional): Create a VM with Persistent Golden Image Storage
+
+8. Provision a VM with persistent disk storage cloned from OpenShift's built-in RHEL 9 golden image.
 
     ```bash
     virtctl create vm --name rhel9-vm \
@@ -184,14 +213,28 @@ oc new-project vm-lab
       --volume-import type:ds,src:openshift-virtualization-os-images/rhel9,size:30Gi \
       --user cloud-user --ssh-key "$(cat ~/.ssh/id_ed25519.pub)" | oc apply -f -
 
-    oc get datavolume -w                  # the disk is cloned into a PVC
+    oc get datavolume -w
     virtctl ssh cloud-user@vm/rhel9-vm
     ```
 
-    Replace `~/.ssh/id_ed25519.pub` with your public key. If you don't have one, create it with `ssh-keygen -t ed25519`.
+    - **Check:** `oc get datavolume` transitions to `Succeeded`, and `virtctl ssh cloud-user@vm/rhel9-vm` connects to the persistent guest.
 
 ## Cleanup
+
+Delete the project to remove the VM, Service, Route, and client pod.
 
 ```bash
 oc delete project vm-lab
 ```
+
+| Part | What it does |
+| --- | --- |
+| `oc delete project vm-lab` | Deletes the namespace and all associated VirtualMachines, VMIs, pods, Services, and Routes |
+
+## What you learned
+
+- [x] Defining KubeVirt `VirtualMachine` resources using instance types, preferences, containerDisks, and cloud-init
+- [x] Understanding the relationship between `VirtualMachine`, `VirtualMachineInstance`, and `virt-launcher` pods
+- [x] Accessing VM serial consoles and managing VM lifecycle with `virtctl console`, `restart`, `stop`, and `start`
+- [x] Differentiating between ephemeral `containerDisk` images and persistent `DataVolume` storage
+- [x] Exposing VM workloads to containerized microservices and external clients using Services and Routes
